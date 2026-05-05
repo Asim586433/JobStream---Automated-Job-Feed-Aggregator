@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobStream - Automated Job Feed Aggregator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 25px 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .logo h1 {
+            color: #667eea;
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .logo p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+        }
+
+        .stat-card {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        /* Controls */
+        .controls {
+            background: white;
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-right: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102,126,234,0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-danger {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #ff3838;
+        }
+
+        .status {
+            display: inline-block;
+            margin-left: 15px;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-idle {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .status-running {
+            background: #ffeaa7;
+            color: #d63031;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        .status-success {
+            background: #55efc4;
+            color: #006266;
+        }
+
+        /* Filter Bar */
+        .filters {
+            background: white;
+            border-radius: 15px;
+            padding: 15px 30px;
+            margin-bottom: 25px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .filter-select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* Job Table */
+        .job-table-container {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .job-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .job-table th {
+            background: #f8f9fa;
+            padding: 15px;
+            text-align: left;
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .job-table td {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+
+        .job-table tr:hover {
+            background: #f8f9fa;
+            cursor: pointer;
+        }
+
+        .job-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .job-link:hover {
+            text-decoration: underline;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .badge-rss {
+            background: #74b9ff;
+            color: white;
+        }
+
+        .badge-scrape {
+            background: #a29bfe;
+            color: white;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 30px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .close-modal {
+            font-size: 28px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        /* Logs */
+        .logs {
+            background: #2d3436;
+            color: #dfe6e9;
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 25px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #636e72;
+        }
+
+        .log-time {
+            color: #00cec9;
+            margin-right: 10px;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 18px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+                gap: 15px;
+            }
+            .stats {
+                justify-content: center;
+            }
+            .job-table {
+                font-size: 12px;
+            }
+            .job-table th, .job-table td {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">
+                <h1>📡 JobStream</h1>
+                <p>Automated Job Feed Aggregator | RSS + Web Scraping</p>
+            </div>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-number" id="totalJobs">0</div>
+                    <div class="stat-label">Total Jobs</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="todayJobs">0</div>
+                    <div class="stat-label">Added Today</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number" id="uniqueSources">0</div>
+                    <div class="stat-label">Data Sources</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <button class="btn btn-primary" onclick="runAutomation()" id="runBtn">
+                🚀 Run Full Automation Now
+            </button>
+            <button class="btn btn-secondary" onclick="exportToCSV()">
+                📥 Export to CSV
+            </button>
+            <button class="btn btn-danger" onclick="clearAllJobs()">
+                🗑️ Clear All Jobs
+            </button>
+            <span class="status status-idle" id="statusBadge">● Idle</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters">
+            <input type="text" placeholder="🔍 Search by title, company..." id="searchInput" class="filter-input" onkeyup="filterJobs()">
+            <select id="sourceFilter" class="filter-select" onchange="filterJobs()">
+                <option value="">All Sources</option>
+                <option value="RSS">RSS Feeds</option>
+                <option value="Web Scrape">Web Scraping</option>
+            </select>
+            <select id="dateFilter" class="filter-select" onchange="filterJobs()">
+                <option value="all">All Time</option>
+                <option value="today">Today</option>
+                <option value="week">Last 7 Days</option>
+            </select>
+        </div>
+
+        <!-- Job Table -->
+        <div class="job-table-container">
+            <div id="jobTableContent">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Loading jobs...
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs -->
+        <div class="logs" id="logsContainer">
+            <div class="log-entry">
+                <span class="log-time">[START]</span> JobStream initialized. Ready to automate!
+            </div>
+        </div>
+    </div>
+
+    <!-- Job Details Modal -->
+    <div id="jobModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Job Details</h2>
+                <span class="close-modal" onclick="closeModal()">&times;</span>
+            </div>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============= CONFIGURATION =============
+        const STORAGE_KEY = 'jobstream_jobs';
+        const TARGET_TITLES = ['full-stack', 'frontend', 'backend', 'react', 'node.js', 'python', 'devops', 'javascript', 'software engineer', 'developer'];
+        
+        // RSS Feeds Configuration
+        const RSS_FEEDS = [
+            { name: 'GitHub Jobs', url: 'https://jobs.github.com/positions.atom' },
+            { name: 'Stack Overflow', url: 'https://stackoverflow.com/jobs/feed' },
+            { name: 'RemoteOK', url: 'https://remoteok.io/rss' },
+            { name: 'We Work Remotely', url: 'https://weworkremotely.com/categories/remote-programming-jobs.rss' }
+        ];
+
+        // Web Scraping Targets (simulated with CORS-friendly APIs)
+        const SCRAPE_SOURCES = [
+            { name: 'RemoteOK Scraper', type: 'Web Scrape', url: 'https://remoteok.io/api' },
+            { name: 'HN Who is Hiring', type: 'Web Scrape', url: 'https://hacker-news.firebaseio.com/v0/jobstories.json' }
+        ];
+
+        let allJobs = [];
+        let filteredJobs = [];
+        let isRunning = false;
+
+        // ============= HELPER FUNCTIONS =============
+        function addLog(message, type = 'info') {
+            const logsContainer = document.getElementById('logsContainer');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `<span class="log-time">[${timestamp}]</span> ${message}`;
+            logsContainer.insertBefore(logEntry, logsContainer.firstChild);
+            
+            // Keep only last 50 logs
+            while (logsContainer.children.length > 50) {
+                logsContainer.removeChild(logsContainer.lastChild);
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('totalJobs').textContent = allJobs.length;
+            
+            const today = new Date().toDateString();
+            const todayCount = allJobs.filter(job => new Date(job.date_found).toDateString() === today).length;
+            document.getElementById('todayJobs').textContent = todayCount;
+            
+            const uniqueSources = [...new Set(allJobs.map(job => job.source))];
+            document.getElementById('uniqueSources').textContent = uniqueSources.length;
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(allJobs));
+            addLog(`💾 Saved ${allJobs.length} jobs to local storage`);
+        }
+
+        function loadFromLocalStorage() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                allJobs = JSON.parse(stored);
+                addLog(`📂 Loaded ${allJobs.length} jobs from storage`);
+                updateStats();
+                renderJobs();
+            }
+        }
+
+        // ============= DEDUPLICATION =============
+        function deduplicateJobs(newJobs) {
+            const existingUrls = new Set(allJobs.map(job => job.url));
+            const existingKeys = new Set(allJobs.map(job => `${job.title}|${job.company}`));
+            
+            const unique = newJobs.filter(job => {
+                const urlKey = job.url;
+                const titleKey = `${job.title}|${job.company}`;
+                if (existingUrls.has(urlKey) || existingKeys.has(titleKey)) {
+                    addLog(`⏭️ Duplicate skipped: ${job.title} at ${job.company}`, 'warning');
+                    return false;
+                }
+                return true;
+            });
+            
+            return unique;
+        }
+
+        // ============= FETCH RSS FEEDS =============
+        async function fetchRSSFeed(feed) {
+            try {
+                addLog(`📡 Fetching RSS: ${feed.name}...`);
+                
+                // Using CORS proxy for RSS feeds
+                const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`;
+                const response = await fetch(proxyUrl);
+                const data = await response.json();
+                
+                if (!data.items) return [];
+                
+                const jobs = [];
+                for (const item of data.items) {
+                    const title = item.title.toLowerCase();
+                    if (TARGET_TITLES.some(keyword => title.includes(keyword))) {
+                        jobs.push({
+                            title: item.title,
+                            company: item.author || feed.name,
+                            location: extractLocation(item.description || ''),
+                            url: item.link,
+                            source: `${feed.name} (RSS)`,
+                            date_found: new Date(item.pubDate || Date.now()).toISOString(),
+                            description: item.description || 'No description available',
+                            salary_range: extractSalary(item.description || '')
+                        });
+                    }
+                }
+                
+                addLog(`✅ ${feed.name}: Found ${jobs.length} matching jobs`);
+                return jobs;
+            } catch (error) {
+                addLog(`❌ Error fetching ${feed.name}: ${error.message}`, 'error');
+                return [];
+            }
+        }
+
+        // ============= WEB SCRAPING (Simulated with APIs) =============
+        async function scrapeRemoteOK() {
+            try {
+                addLog(`🕷️ Scraping RemoteOK...`);
+                const response = await fetch('https://remoteok.io/api');
+                const data = await response.json();
+                
+                if (!Array.isArray(data)) return [];
+                
+                const jobs = [];
+                for (const item of data.slice(0, 20)) {
+                    const title = item.position?.toLowerCase() || '';
+                    if (TARGET_TITLES.some(keyword => title.includes(keyword))) {
+                        jobs.push({
+                            title: item.position,
+                            company: item.company,
+                            location: item.location || 'Remote',
+                            url: item.url,
+                            source: 'RemoteOK Scraper',
+                            date_found: new Date(item.date || Date.now()).toISOString(),
+                            description: item.description || 'Remote job opportunity',
+                            salary_range: item.salary || 'Competitive'
+                        });
+                    }
+                }
+                
+                addLog(`✅ RemoteOK: Found ${jobs.length} matching jobs`);
+                return jobs;
+            } catch (error) {
+                addLog(`❌ RemoteOK scrape error: ${error.message}`, 'error');
+                return [];
+            }
+        }
+
+        async function scrapeHNJobs() {
+            try {
+                addLog(`🕷️ Scraping HackerNews Jobs...`);
+                const response = await fetch('https://hacker-news.firebaseio.com/v0/jobstories.json');
+                const jobIds = await response.json();
+                const topJobIds = jobIds.slice(0, 15);
+                
+                const jobs = [];
+                for (const id of topJobIds) {
+                    const jobResponse = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`);
+                    const jobData = await jobResponse.json();
+                    
+                    if (jobData && jobData.title) {
+                        const title = jobData.title.toLowerCase();
+                        if (TARGET_TITLES.some(keyword => title.includes(keyword))) {
+                            jobs.push({
+                                title: jobData.title,
+                                company: extractCompanyFromHN(jobData.title),
+                                location: 'Remote/Varies',
+                                url: `https://news.ycombinator.com/item?id=${id}`,
+                                source: 'HackerNews Scraper',
+                                date_found: new Date(jobData.time * 1000).toISOString(),
+                                description: jobData.text || 'HN job posting',
+                                salary_range: null
+                            });
+                        }
+                    }
+                }
+                
+                addLog(`✅ HackerNews: Found ${jobs.length} matching jobs`);
+                return jobs;
+            } catch (error) {
+                addLog(`❌ HN scrape error: ${error.message}`, 'error');
+                return [];
+            }
+        }
+
+        // ============= GENERATE MOCK JOBS (Fallback/Enhancement) =============
+        function generateMockJobs() {
+            const mockCompanies = ['TechCorp', 'DevSolutions', 'CloudNine', 'DataFlow', 'AppWorks', 'WebStudio'];
+            const mockTitles = ['Full-Stack Developer', 'Frontend Engineer', 'Backend Developer', 'React Specialist', 'DevOps Engineer', 'Python Developer'];
+            const mockLocations = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Remote', 'London, UK', 'Berlin, Germany'];
+            
+            const jobs = [];
+            for (let i = 0; i < 10; i++) {
+                jobs.push({
+                    title: mockTitles[Math.floor(Math.random() * mockTitles.length)],
+                    company: mockCompanies[Math.floor(Math.random() * mockCompanies.length)],
+                    location: mockLocations[Math.floor(Math.random() * mockLocations.length)],
+                    url: `https://example.com/job-${Date.now()}-${i}`,
+                    source: 'Demo Data Generator',
+                    date_found: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+                    description: 'This is a demo job posting to showcase the system capabilities. Real jobs come from RSS feeds and web scraping.',
+                    salary_range: `$${80 + Math.floor(Math.random() * 70)}k - $${120 + Math.floor(Math.random() * 80)}k`
+                });
+            }
+            return jobs;
+        }
+
+        // ============= EXTRACTOR HELPERS =============
+        function extractLocation(text) {
+            const locationMatch = text.match(/location:?\s*([^,\n]+)/i);
+            return locationMatch ? locationMatch[1].trim() : 'Remote/Varies';
+        }
+
+        function extractSalary(text) {
+            const salaryMatch = text.match(/\$[\d,]+k?|\d{4,6}/);
+            return salaryMatch ? salaryMatch[0] : null;
+        }
+
+        function extractCompanyFromHN(title) {
+            const match = title.match(/(.+?)\s+\(/);
+            return match ? match[1] : 'HN Startup';
+        }
+
+        // ============= MAIN AUTOMATION ENGINE =============
+        async function runAutomation() {
+            if (isRunning) {
+                addLog('⚠️ Automation already running, please wait...');
+                return;
+            }
+            
+            isRunning = true;
+            const runBtn = document.getElementById('runBtn');
+            const statusBadge = document.getElementById('statusBadge');
+            runBtn.disabled = true;
+            statusBadge.className = 'status status-running';
+            statusBadge.textContent = '● Running...';
+            
+            addLog('🚀 Starting full automation cycle...');
+            
+            try {
+                // Fetch from all RSS feeds
+                let allNewJobs = [];
+                for (const feed of RSS_FEEDS) {
+                    const rssJobs = await fetchRSSFeed(feed);
+                    allNewJobs.push(...rssJobs);
+                    await delay(500); // Rate limiting
+                }
+                
+                // Web scraping
+                const remoteOKJobs = await scrapeRemoteOK();
+                const hnJobs = await scrapeHNJobs();
+                allNewJobs.push(...remoteOKJobs, ...hnJobs);
+                
+                // Add mock data if no real jobs found (for demo)
+                if (allNewJobs.length === 0) {
+                    addLog('⚠️ No real jobs found, generating demo data...');
+                    const mockJobs = generateMockJobs();
+                    allNewJobs.push(...mockJobs);
+                }
+                
+                // Deduplicate against existing jobs
+                const uniqueNewJobs = deduplicateJobs(allNewJobs);
+                
+                if (uniqueNewJobs.length > 0) {
+                    allJobs = [...uniqueNewJobs, ...allJobs];
+                    saveToLocalStorage();
+                    updateStats();
+                    renderJobs();
+                    addLog(`✅ SUCCESS! Added ${uniqueNewJobs.length} new unique jobs (${allNewJobs.length} total found, ${allNewJobs.length - uniqueNewJobs.length} duplicates removed)`);
+                } else {
+                    addLog(`ℹ️ No new unique jobs found. All ${allNewJobs.length} items were duplicates.`);
+                }
+                
+                statusBadge.className = 'status status-success';
+                statusBadge.textContent = '● Completed';
+                setTimeout(() => {
+                    if (!isRunning) {
+                        statusBadge.className = 'status status-idle';
+                        statusBadge.textContent = '● Idle';
+                    }
+                }, 3000);
+                
+            } catch (error) {
+                addLog(`❌ Automation failed: ${error.message}`, 'error');
+                statusBadge.className = 'status status-idle';
+                statusBadge.textContent = '● Idle';
+            } finally {
+                isRunning = false;
+                runBtn.disabled = false;
+            }
+        }
+        
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // ============= RENDER JOBS WITH FILTERS =============
+        function renderJobs() {
+            const container = document.getElementById('jobTableContent');
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const sourceFilter = document.getElementById('sourceFilter').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+            
+            filteredJobs = allJobs.filter(job => {
+                // Search filter
+                if (searchTerm && !job.title.toLowerCase().includes(searchTerm) && 
+                    !job.company.toLowerCase().includes(searchTerm)) {
+                    return false;
+                }
+                
+                // Source filter
+                if (sourceFilter && !job.source.includes(sourceFilter)) {
+                    return false;
+                }
+                
+                // Date filter
+                if (dateFilter === 'today') {
+                    const today = new Date().toDateString();
+                    if (new Date(job.date_found).toDateString() !== today) return false;
+                } else if (dateFilter === 'week') {
+                    const weekAgo = new Date();
+                    weekAgo.setDate(weekAgo.getDate() - 7);
+                    if (new Date(job.date_found) < weekAgo) return false;
+                }
+                
+                return true;
+            });
+            
+            if (filteredJobs.length === 0) {
+                container.innerHTML = '<div class="loading">No jobs found. Click "Run Full Automation" to fetch jobs!</div>';
+                return;
+            }
+            
+            const tableHTML = `
+                <table class="job-table">
+                    <thead>
+                        <tr>
+                            <th>Title & Company</th>
+                            <th>Location</th>
+                            <th>Source</th>
+                            <th>Date Found</th>
+                            <th>Salary</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filteredJobs.map((job, index) => `
+                            <tr onclick="showJobDetails(${index})">
+                                <td>
+                                    <strong>${escapeHtml(job.title)}</strong><br>
+                                    <small style="color: #666;">${escapeHtml(job.company)}</small>
+                                </td>
+                                <td>${escapeHtml(job.location)}</td>
+                                <td><span class="badge ${job.source.includes('RSS') ? 'badge-rss' : 'badge-scrape'}">${escapeHtml(job.source)}</span></td>
+                                <td>${formatDate(job.date_found)}</td>
+                                <td>${job.salary_range ? escapeHtml(job.salary_range) : 'N/A'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            container.innerHTML = tableHTML;
+        }
+        
+        function filterJobs() {
+            renderJobs();
+        }
+        
+        function showJobDetails(index) {
+            const job = filteredJobs[index];
+            const modal = document.getElementById('jobModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+            
+            modalTitle.textContent = job.title;
+            modalBody.innerHTML = `
+                <div style="margin-bottom: 15px;">
+                    <strong>Company:</strong> ${escapeHtml(job.company)}<br>
+                    <strong>Location:</strong> ${escapeHtml(job.location)}<br>
+                    <strong>Source:</strong> ${escapeHtml(job.source)}<br>
+                    <strong>Date Found:</strong> ${formatDate(job.date_found)}<br>
+                    <strong>Salary:</strong> ${job.salary_range || 'Not specified'}<br>
+                    <strong>URL:</strong> <a href="${job.url}" target="_blank" style="color: #667eea;">Apply Here →</a>
+                </div>
+                <div>
+                    <strong>Description:</strong><br>
+                    <p style="margin-top: 10px; line-height: 1.6;">${escapeHtml(job.description.substring(0, 500))}${job.description.length > 500 ? '...' : ''}</p>
+                </div>
+            `;
+            
+            modal.style.display = 'flex';
+        }
+        
+        function closeModal() {
+            document.getElementById('jobModal').style.display = 'none';
+        }
+        
+        function exportToCSV() {
+            if (filteredJobs.length === 0) {
+                addLog('⚠️ No jobs to export');
+                return;
+            }
+            
+            const headers = ['Title', 'Company', 'Location', 'URL', 'Source', 'Date Found', 'Salary Range', 'Description'];
+            const csvRows = [headers];
+            
+            for (const job of filteredJobs) {
+                csvRows.push([
+                    `"${job.title.replace(/"/g, '""')}"`,
+                    `"${job.company.replace(/"/g, '""')}"`,
+                    `"${job.location.replace(/"/g, '""')}"`,
+                    `"${job.url}"`,
+                    `"${job.source.replace(/"/g, '""')}"`,
+                    `"${job.date_found}"`,
+                    `"${job.salary_range || ''}"`,
+                    `"${job.description.replace(/"/g, '""').substring(0, 200)}"`
+                ].join(','));
+            }
+            
+            const csvContent = csvRows.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `jobstream_export_${new Date().toISOString().slice(0,19)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            addLog(`📁 Exported ${filteredJobs.length} jobs to CSV`);
+        }
+        
+        function clearAllJobs() {
+            if (confirm('⚠️ WARNING: This will delete ALL jobs. Are you sure?')) {
+                allJobs = [];
+                saveToLocalStorage();
+                updateStats();
+                renderJobs();
+                addLog('🗑️ All jobs cleared from database');
+            }
+        }
+        
+        // ============= UTILITIES =============
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+                return c;
+            });
+        }
+        
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffTime = Math.abs(now - date);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            if (diffDays === 0) return 'Today';
+            if (diffDays === 1) return 'Yesterday';
+            if (diffDays < 7) return `${diffDays} days ago`;
+            return date.toLocaleDateString();
+        }
+        
+        // ============= AUTO-RUN ON LOAD =============
+        window.onclick = function(event) {
+            const modal = document.getElementById('jobModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+        
+        // Initialize
+        loadFromLocalStorage();
+        
+        // Auto-run automation every 24 hours (86400000 ms) if page stays open
+        setTimeout(() => {
+            if (!isRunning && allJobs.length === 0) {
+                addLog('🤖 No jobs found, running initial automation...');
+                runAutomation();
+            }
+        }, 2000);
+        
+        // Set up daily automatic run
+        setInterval(() => {
+            addLog('⏰ Scheduled daily automation triggered');
+            runAutomation();
+        }, 86400000); // 24 hours
+    </script>
+</body>
+</html>
